@@ -133,7 +133,7 @@ def initializer(caseDir):
         sampleTime = read_key(initConcDict, 'sampleTime', 'concentrations')
         expTable_DF = pd.read_pickle(
             os.path.join(caseDir, './database/expTable_DF.pkl'))
-        mixedConc = expTable_DF.loc[expCase, compNames]
+        mixedConc = expTable_DF.loc[expCase, compNames].to_numpy()
         pH_DF = pd.read_pickle(
             os.path.join(caseDir, './database/pH_DF.pkl'))
         targetPH = pH_DF.loc[(expCase, sampleTime), 'pH_equilibrium'] + 0.5
