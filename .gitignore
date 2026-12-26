@@ -1,0 +1,20 @@
+# Entorno virtual
+.venv/
+venv/
+
+# Caché de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Resultados pesados y modelos entrenados
+*.keras
+*.h5
+my_tuner_results/
+results/*.png
+results/*.json
+
+# Sistema operativo / IDE
+.DS_Store
+.vscode/
+.ipynb_checkpoints/

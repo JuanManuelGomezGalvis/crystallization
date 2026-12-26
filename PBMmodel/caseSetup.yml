@@ -1,0 +1,114 @@
+startTime: 0
+finalTimes: [1.0e-13]  # Divide the calculation into several stages with different "max_step"
+max_step_change_factor: 100
+max_step_limit: 0.1
+
+initialCond:
+    concentrations:  # (kmol/m^3)
+        type: database  # database or userDefined
+
+        case: S25
+        sampleTime: '0'
+
+        # Ni: 0.004  # initial concentration of Nickel Sulphate
+        # Mn: 0.0005  # initial concentration of Manganese Sulphate
+        # Co: 0.0005  # initial concentration of Cobalt Sulphate
+        # NH3: 0.005
+        # NaOH: 0.01  # initial concentration of Sodium Hydroxide
+
+    moments:
+        type: logDistribution
+        parameters:
+            volumeFrac: 0  # 1e-20
+            mean: 1.0e-8  # Mean in (m)
+            stdByMean: 0.15  # Ratio of the standard deviation over the mean
+
+operatingCond:
+    # targetPH: 11.0
+    flowrate:
+        metals: 17.5  # ml/min
+        NH3: 17.5  # ml/min
+        NaOH: 35  # ml/min
+
+odeSolver:
+    method: LSODA  # RK45, RK23, Radau, BDF, LSODA
+    rtol: 1.0e-8
+    atol: [
+        1.0e-10, 1.0e-10, 1.0e-10,  # probabilities
+        1.0e-10, 1.0e-10, 1.0e-10, 1.0e-10, 1.0e-10, 1.0e-10,  # concentrations
+        1.0e-10, 1.0e-10, 1.0e-10, 1.0e-10, 1.0e-10, 1.0e-15]  # moments
+    # atol: 1.0e-15
+    first_step: 1.0e-18
+    max_step: 1.0e-16
+    maxFuncEval: 100000
+
+liquidProp: &liquidProp
+    viscosity: 0.001  # (Pa.s)
+    nu: 0.000001  # kinematic viscosity (m2/s)
+    rhoLiq: 1000  # liquid density (kg/m3)
+
+PBM:
+    numOfNodes: 3
+    growth:
+        type: PowerLaw  # Constant, PowerLaw, DiffusionControlled, BCF
+        # G0: 1.0e-4  # constant growth rate
+        K: -6.64213808  # Based-10 logarithm of the coefficient
+        n: 1.0  # exponent for the supersaturation
+        # epsilon: 4.8  # Turbulent dissipation rate (m2/s3)
+        # <<: *liquidProp
+        # A: -8
+        # B: 1
+
+    nucleation:
+        type: HeteroHomogeneous  # Constant, PowerLaw, VolmerWeber, HeteroHomogeneous
+        # J0: 1.0e+10  # constant nucleation rate
+        # K: 1.90118078  # Based-10 logarithm of the coefficient
+        # n: 4.47256949  # exponent for the supersaturation
+        # k: 25.20762399  # Based-10 logarithm of the coefficient
+        # B: 6.9729286
+        k1: 28.1854505
+        B1: 7.30879939
+        k2: 11.2845586
+        B2: 3.09784501
+
+    aggregation:  # aggregation can be disabled by commenting following lines
+        Brownian:
+            C_adj_B: 0
+            T: 298  # Temperature in Kelvin
+            <<: *liquidProp
+
+        Hydrodynamic:
+            C_adjust: 0.68801517
+            <<: *liquidProp
+
+    aggrEfficiency:
+        type: Exponential  # Exponential, Rational, Constant
+        A: 3.84931396
+        <<: *liquidProp
+        # constValue: 1.0
+
+    nucleateSize:
+        type: Fixed
+        Xc: 1.0e-9
+
+turbulence:
+    turbDissRate:
+        type: SpatialProfile1  # FixedMean, SpatialProfile1, SpatialProfile2
+        # meanValue: 4.8  # Mean turbulent dissipation rate (m2/s3)
+
+    turbKineticEnergy:
+        type: SpatialProfileK1  # FixedMeanK, SpatialProfileK1, SpatialProfileK2
+        # meanValue: 0.01011  # Mean turbulent kinetic energy (m2/s2)
+
+activityModel:
+    type: Bromley  # IdealSolution, Davies, Bromley
+
+micromixing:
+    c_phi: 2
+
+newtonRaphson:
+    maxIter: 200
+    tol: 1.0e-12
+
+crystalProp:
+    density: 3953  # kg/m^3
