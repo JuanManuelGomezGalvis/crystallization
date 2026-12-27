@@ -25,6 +25,15 @@ from importScripts.NiMnCoHydroxidePrec import zeroDModel
 
 
 SERIES = ("P004", "P007", "P011", "P014", "P018", "P021")
+KINETIC_YAML_PATHS = {
+    "k1": ("nucleation", "k1"),
+    "B1": ("nucleation", "B1"),
+    "k2": ("nucleation", "k2"),
+    "B2": ("nucleation", "B2"),
+    "kg": ("growth", "K"),
+    "CT": ("aggregation", "Hydrodynamic", "C_adjust"),
+    "Ap": ("aggrEfficiency", "A"),
+}
 OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
 TABLE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
 TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
@@ -129,8 +138,16 @@ def outlet_metrics(moments):
     return d43 * 1e6, span_lognormal
 
 
-def simulate(row, rtol):
+def simulate(row, rtol, kinetics=None, max_evaluations=None):
     config = case_inputs(row)
+    for name, value in (kinetics or {}).items():
+        *path, key = KINETIC_YAML_PATHS[name]
+        section = config["PBM"]
+        for component in path:
+            section = section[component]
+        section[key] = float(value)
+    if max_evaluations is not None:
+        config["odeSolver"]["maxFuncEval"] = max_evaluations
     (equilibria, start, end_times, _, n_nodes, mixed, ratios, moments0, _, target_ph,
      _, molar_mass, density, options, max_evals, pbm_config, _, turbulence, c_phi,
      p0, feed) = initializer(str(MODEL), case_config=config)
@@ -143,6 +160,8 @@ def simulate(row, rtol):
     scale = np.concatenate((np.ones(9), 1e10 * (1e-6)**np.arange(2 * n_nodes)))
 
     def rhs(t, state):
+        if model.countFuncEval >= max_evals:
+            raise RuntimeError(f"{row[1]} exceeded {max_evals} PBM evaluations")
         return model.odeEqs(t, state * scale) / scale
 
     started = time.monotonic()
