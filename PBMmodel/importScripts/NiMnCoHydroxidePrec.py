@@ -188,9 +188,14 @@ class zeroDModel(object):
         # Add the effect of nucleation and growth to the moment derivatives
         for k, _ in enumerate(moments):
             if k > 0:
-                dmdtk_g = 0
-                for i, (node, weight) in enumerate(zip(nodes, weights)):
-                    dmdtk_g += growthRates[i]*weight*(node**(k-1))
+                if isinstance(growthModel, (gr_module.PowerLaw, gr_module.Constant,
+                                            gr_module.BCF)):
+                    # Size-independent G. Reduced quadrature may not reproduce
+                    # m[k-1], but this moment is already an ODE unknown.
+                    dmdtk_g = growthRates[0] * moments[k-1]
+                else:
+                    dmdtk_g = sum(g * w * x**(k-1) for g, w, x in
+                                   zip(growthRates, weights, nodes))
 
                 dmdts[k] = k*dmdtk_g + nucRate*(critSize**k)
 
@@ -216,10 +221,7 @@ class zeroDModel(object):
         precRate = self.kv*dmdts[3]*rhoCrystal / aMassCrystal
 
         k_turb = self.turbKineticEnergy.k(t)
-        if k_turb > 0.0:
-            gamma = 0.25*self.c_p*epsilon / k_turb
-        else:
-            gamma = 0.0
+        gamma = self.mixing_rate(k_turb, epsilon)
 
         # Calculate the time derivative of the probabilities
         r_p = np.zeros(3)
@@ -246,6 +248,10 @@ class zeroDModel(object):
         # time.sleep(5)
 
         return dtdy
+
+    def mixing_rate(self, k_turb, epsilon):
+        # Course default, equivalent to Cf = 0.5 in Para et al. (2022), Eq. 3.
+        return 0.25*self.c_p*epsilon / k_turb if k_turb > 0.0 else 0.0
 
     def _equilibrium_guess(self, t, concs):
         if self.equil_t.size == 1:

@@ -18,3 +18,6 @@ results/*.json
 .DS_Store
 .vscode/
 .ipynb_checkpoints/
+
+# Local cross-validation outputs and trained group 3 models
+/results/mirror_group3*/

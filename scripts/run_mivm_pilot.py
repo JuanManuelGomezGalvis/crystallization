@@ -21,6 +21,7 @@ MODEL = ROOT / "PBMmodel"
 sys.path.insert(0, str(MODEL))
 
 from importScripts.init_run import initializer
+from importScripts.momentCalc import adaptiveWheeler
 from importScripts.NiMnCoHydroxidePrec import zeroDModel
 
 
@@ -124,7 +125,7 @@ def case_inputs(row):
 
 def outlet_metrics(moments):
     m3, m4, m5 = moments[3:6]
-    if not np.all(np.isfinite(moments)) or min(m3, m4, m5) <= 0:
+    if not np.all(np.isfinite(moments)) or np.any(np.asarray(moments) <= 0):
         raise ValueError("The outlet particle moments are not finite and positive")
 
     d43 = m4 / m3
@@ -133,12 +134,18 @@ def outlet_metrics(moments):
     moment_ratio = m5 * m3 / m4**2
     if moment_ratio < 1 - 1e-10:
         raise ValueError("Outlet moments imply a negative volume-weighted variance")
+    # A nonnegative variance alone does not ensure the six moments can be
+    # represented by a physical quadrature. Check all orders at the outlet.
+    weights, nodes = adaptiveWheeler(moments, len(moments) // 2, 0.0)
+    reconstructed = weights @ (nodes[:, None] ** np.arange(len(moments)))
+    if not np.allclose(reconstructed, moments, rtol=1e-6, atol=0):
+        raise ValueError("Outlet quadrature cannot reproduce all particle moments")
     sigma_log = np.sqrt(np.log(max(1.0, moment_ratio)))
     span_lognormal = 2 * np.sinh(NormalDist().inv_cdf(0.9) * sigma_log)
     return d43 * 1e6, span_lognormal
 
 
-def simulate(row, rtol, kinetics=None, max_evaluations=None):
+def simulate(row, rtol, kinetics=None, max_evaluations=None, *, model_type=zeroDModel):
     config = case_inputs(row)
     for name, value in (kinetics or {}).items():
         *path, key = KINETIC_YAML_PATHS[name]
@@ -151,7 +158,7 @@ def simulate(row, rtol, kinetics=None, max_evaluations=None):
     (equilibria, start, end_times, _, n_nodes, mixed, ratios, moments0, _, target_ph,
      _, molar_mass, density, options, max_evals, pbm_config, _, turbulence, c_phi,
      p0, feed) = initializer(str(MODEL), case_config=config)
-    model = zeroDModel(
+    model = model_type(
         equilibria, n_nodes, ratios, molar_mass, density, max_evals, pbm_config,
         target_ph, turbulence, c_phi, feed,
     )
