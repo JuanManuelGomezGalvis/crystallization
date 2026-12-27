@@ -20,15 +20,17 @@ def run_case(task):
     name, theta, row, rtol = task
     out = dict(candidate=name, case=row[1], rtol=rtol, **theta,
                d43_exp_um=observed(row[13]), span_exp=observed(row[14]),
-               d43_um="", span_lognormal="", d43_error_pct="", span_error_pct="",
+               d43_um="", span_lognormal="", span_para_2022="", d43_error_pct="", span_error_pct="", legacy_span_error_pct="",
                metal_balance_relative_error="", log_mse="", failure="")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", category=RuntimeWarning)
             run = simulate(row, rtol, theta, MAX_EVALUATIONS)
-        d, s = float(run["d43_pbm_um"]), float(run["span_lognormal_pilot"])
+        d, s = float(run["d43_pbm_um"]), float(run["span_para_2022"])
         rd, rs = d/out["d43_exp_um"], s/out["span_exp"]
-        out.update(d43_um=d, span_lognormal=s, d43_error_pct=100*(rd-1),
+        out.update(d43_um=d, span_lognormal=run["span_lognormal_pilot"], span_para_2022=s,
+                   legacy_span_error_pct=100*(run["span_lognormal_pilot"]/out["span_exp"]-1),
+                   d43_error_pct=100*(rd-1),
                    span_error_pct=100*(rs-1),
                    metal_balance_relative_error=run["metal_balance_relative_error"])
         if not (math.isfinite(rd) and math.isfinite(rs) and min(rd, rs) > 0):

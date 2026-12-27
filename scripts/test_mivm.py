@@ -115,12 +115,25 @@ class ModelChecks(unittest.TestCase):
             self.assertGreaterEqual(span_bound(round(span, 7)), (q90-q10)/median)
         self.assertLess(span_bound(0.566162), 1.115)
 
+    def test_para_span_reconstruction(self):
+        # A true lognormal must give identical spans from either moment triplet.
+        k = np.arange(6)
+        for mu, sigma in [(-12., .15), (-9., .42), (-7., .85)]:
+            m = 1e10*np.exp(k*mu+0.5*k*k*sigma*sigma)
+            expected = 2*math.sinh(pilot.NormalDist().inv_cdf(.9)*sigma)
+            self.assertAlmostEqual(pilot.span_para_from_moments(m), expected, places=10)
+            self.assertAlmostEqual(pilot.span_para_from_moments(m*1e-3*1e6**k), expected, places=10)
+            self.assertAlmostEqual(pilot.outlet_metrics(m)[1], expected, places=10)
+        with self.assertRaisesRegex(ValueError, "Negative"):
+            pilot.span_para_from_moments([1, 1, 1, 1, .1, 1])
+
     def test_low_feed_pilot(self):
         rows = pilot.get_experiments()
-        for case, d, span in [("P004", 4.50093, 0.52738), ("P007", 7.94068, 0.52838)]:
+        for case, d, span, paper in [("P004", 4.50093, 0.52738, .9179), ("P007", 7.94068, 0.52838, .9188)]:
             out = pilot.simulate(rows[case], 1e-8)
             self.assertAlmostEqual(out["d43_pbm_um"], d, delta=0.002)
             self.assertAlmostEqual(out["span_lognormal_pilot"], span, delta=0.0002)
+            self.assertAlmostEqual(out["span_para_2022"], paper, delta=0.0002)
             self.assertLess(float(out["metal_balance_relative_error"]), 1e-7)
 
 
