@@ -53,7 +53,8 @@ def diagnostics(directory):
 def comparison(directory):
     ex = pd.read_csv(directory/"experimental_predictions.csv")
     pbm = pd.read_csv(directory/"pbm_validation.csv")
-    df = ex.merge(pbm[["case", "d43_um", "span_lognormal"]], on="case",
+    span_col = "span_para_2022" if "span_para_2022" in pbm else "span_lognormal"
+    df = ex.merge(pbm[["case", "d43_um", span_col]], on="case",
                   suffixes=("_exp", "_model"), validate="one_to_one").sort_values("metal_feed_mol_L")
     x = df.metal_feed_mol_L.to_numpy()
     fig, axes = plt.subplots(1, 2, figsize=(11.6, 5))
@@ -68,7 +69,7 @@ def comparison(directory):
                ncol=2, frameon=False, labelcolor=INK, fontsize=10)
     for a, obs, sim, label in [
         (axes[0], "d43_um_exp", "d43_um_model", "Volume mean diameter (µm)"),
-        (axes[1], "span", "span_lognormal", "Span")]:
+        (axes[1], "span", span_col, "Span")]:
         style(a)
         a.set_title(label, loc="left", pad=12, color=INK, weight="bold")
         a.set_xscale("log")
@@ -79,7 +80,7 @@ def comparison(directory):
         a.set_ylim(0, 1.12*max(df[obs].max(), df[sim].max()))
         a.minorticks_off()
         a.set_xlabel("Metal feed (mol/L, logarithmic scale)", color=INK, labelpad=8)
-    fig.text(.06, .055, "P018 uses the mean of two measurements. The PBM uses a lognormal span estimate.",
+    fig.text(.06, .055, "P018: mean of two measurements. Span: "+("Para et al. (2022), m0/m3/m4." if span_col == "span_para_2022" else "legacy volume-moment closure."),
              color=MUTED, fontsize=10)
     fig.savefig(directory/"group3_pbm.png", dpi=155)
     plt.close(fig)

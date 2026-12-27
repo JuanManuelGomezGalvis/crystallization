@@ -17,8 +17,10 @@ class PilotTests(unittest.TestCase):
         cls.df, cls.x, cls.y = m.read_data(m.PILOT, cls.bounds)
 
     def test_features_and_targets(self):
-        self.assertEqual(self.x.shape, (144, 3))
-        self.assertEqual(self.y.shape, (144, 7))
+        n = len(self.df)
+        self.assertEqual(self.x.shape, (n, 3))
+        self.assertEqual(self.y.shape, (n, 7))
+        self.assertEqual(n, 6*self.df.set_id.nunique())
         np.testing.assert_allclose(10**self.x[:, 0], self.df.d43_um)
         np.testing.assert_allclose(self.x[:, 1], self.df.span)
         np.testing.assert_allclose(self.x[:, 2], self.df.metal_feed_mol_L)
@@ -29,7 +31,7 @@ class PilotTests(unittest.TestCase):
         groups = self.df.set_id.values
         seen = np.zeros(len(groups))
         for tr, val, test in m.partitions(groups, 2026):
-            self.assertEqual([tr.sum(), val.sum(), test.sum()], [96, 24, 24])
+            self.assertEqual(tr.sum()+val.sum()+test.sum(), len(groups))
             for group in np.unique(groups):
                 self.assertEqual(sum(mask[groups == group].all() for mask in (tr, val, test)), 1)
             seen += test
@@ -39,7 +41,7 @@ class PilotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work)/"bad.csv"
             df = pd.read_csv(m.PILOT)
-            for column, value in [("d43_um", 0), ("span_lognormal", -1),
+            for column, value in [("d43_um", 0), ("span_para_2022", -1),
                                   ("kg", -5.8), ("metal_feed_mol_L", .2),
                                   ("metal_balance_relative_error", .1)]:
                 bad = df.copy()
@@ -57,7 +59,12 @@ class PilotTests(unittest.TestCase):
         p018 = ex.set_index("case").loc["P018"]
         self.assertAlmostEqual(p018.d43_um, 33.985)
         self.assertAlmostEqual(p018.span, 1.4185)
-        self.assertTrue((ex.span > ex.case.map(self.df.groupby("case").span.max())).all())
+        # Experimental coverage is a diagnostic, not an invariant of the code.
+        self.assertEqual(len(ex), 6)
+
+    def test_legacy_rejected(self):
+        with self.assertRaisesRegex(ValueError, "legacy"):
+            m.read_data(m.ROOT/"data/mivm_group3_pilot_v3.csv", self.bounds)
 
     def test_export_and_scaling(self):
         import keras

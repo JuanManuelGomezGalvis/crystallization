@@ -18,7 +18,7 @@ from generate_mivm_dataset import PARAMETERS, read_bounds
 from run_mivm_pilot import ROOT, SERIES, get_experiments
 from validate_mivm_search import observed, run_case
 
-PILOT = ROOT / "data/mivm_group3_pilot_v3.csv"
+PILOT = ROOT / "data/mivm_group3_pilot_v5.csv"
 BOUNDS = Path(__file__).with_name("mivm_focused_bounds.yml")
 FEATURES = ["log10_d43_um", "span", "metal_feed_mol_L"]
 HIDDEN = (176, 240, 64, 64, 64, 64)
@@ -47,7 +47,25 @@ def features(frame):
 
 
 def read_data(path, bounds):
-    frame = pd.read_csv(path, float_precision="round_trip").rename(columns={"span_lognormal": "span"})
+    frame = pd.read_csv(path, float_precision="round_trip")
+    if "span_para_2022" not in frame or "span" in frame:
+        raise ValueError("Use a regenerated dataset with span_para_2022; legacy spans are incompatible")
+    frame = frame.rename(columns={"span_para_2022": "span"})
+    moment_cols = [f"m{i}" for i in range(6)]
+    if not set(moment_cols) <= set(frame):
+        raise ValueError("Dataset must retain the six outlet moments")
+    moments = frame[moment_cols].to_numpy(dtype=float)
+    if not np.isfinite(moments).all() or (moments <= 0).any():
+        raise ValueError("Invalid outlet moments")
+    lm = np.log(moments)
+    variance = .5*(lm[:, 4]-lm[:, 3]-(lm[:, 3]-lm[:, 0])/3)
+    if (variance < -1e-10).any():
+        raise ValueError("Negative Para lognormal variance")
+    from statistics import NormalDist
+    expected_span = 2*np.sinh(NormalDist().inv_cdf(.9)*np.sqrt(np.maximum(0., variance)))
+    expected_d = moments[:, 4]/moments[:, 3]*1e6
+    if not np.allclose(expected_span, frame.span, rtol=1e-10, atol=5.1e-8) or not np.allclose(expected_d, frame.d43_um, rtol=1e-10, atol=5.1e-8):
+        raise ValueError("Diameter/span does not match stored moments")
     if frame[["set_id", "case"]].isna().any().any() or frame.duplicated(["set_id", "case"]).any():
         raise ValueError("Missing or repeated set/case identifier")
     if set(frame.case) != set(SERIES) or not frame.groupby("set_id").size().eq(len(SERIES)).all():
@@ -213,7 +231,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, default=PILOT)
     parser.add_argument("--bounds", type=Path, default=BOUNDS)
-    parser.add_argument("--output", type=Path, default=ROOT/"results/mirror_group3")
+    parser.add_argument("--output", type=Path, default=ROOT/"results/mirror_group3_v5")
     parser.add_argument("--epochs", type=int, default=400, help="Maximum epochs per fold")
     parser.add_argument("--patience", type=int, default=45)
     parser.add_argument("--seed", type=int, default=2026)
@@ -242,7 +260,7 @@ def main():
     candidate, flags = identify(loaded, frame, bounds, out)
     summary = dict(seed=args.seed, sets=int(frame.set_id.nunique()), rows=len(frame),
                    dataset_sha256=hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
-                   features=FEATURES, parameters=PARAMS, hidden=HIDDEN, keras=keras.__version__,
+                   span_method="para_2022_m0_m3_m4", features=FEATURES, parameters=PARAMS, hidden=HIDDEN, keras=keras.__version__,
                    tensorflow=tf.__version__, fold_epochs=best, refit_epochs=epochs,
                    max_epochs=args.epochs, patience=args.patience, **scores, **flags)
     if any(flags.values()):

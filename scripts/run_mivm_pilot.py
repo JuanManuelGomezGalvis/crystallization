@@ -145,6 +145,26 @@ def outlet_metrics(moments):
     return d43 * 1e6, span_lognormal
 
 
+
+def span_para_from_moments(moments):
+    """Para et al. (2022), Supplementary Material sec. 3, Eqs. 2–3.
+
+    Match number moments m0, m3 and m4 to a lognormal. Volume weighting
+    shifts its log-mean by 3*sigma**2 and leaves sigma unchanged.
+    """
+    m = np.asarray(moments, dtype=float)
+    if m.shape != (6,) or not np.all(np.isfinite(m)) or np.any(m <= 0):
+        raise ValueError("Expected six finite positive moments")
+    log_m0, log_m3, log_m4 = np.log(m[[0, 3, 4]])
+    sigma2 = 0.5 * (log_m4 - log_m3 - (log_m3 - log_m0)/3)
+    if sigma2 < -1e-10:
+        raise ValueError("Negative lognormal variance from m0, m3, m4")
+    sigma = np.sqrt(max(0.0, sigma2))
+    span = 2 * np.sinh(NormalDist().inv_cdf(0.9) * sigma)
+    if not np.isfinite(span):
+        raise ValueError("Nonfinite reconstructed span")
+    return float(span)
+
 def simulate(row, rtol, kinetics=None, max_evaluations=None, *, model_type=zeroDModel):
     config = case_inputs(row)
     for name, value in (kinetics or {}).items():
@@ -185,6 +205,7 @@ def simulate(row, rtol, kinetics=None, max_evaluations=None, *, model_type=zeroD
 
     final = solution.y[:, -1] * scale
     d43_um, span = outlet_metrics(final[9:])
+    span_para = span_para_from_moments(final[9:])
     solid_metal = model.kv * final[12] * density / molar_mass
     total_feed_metal = sum(mixed[:3])
     metal_balance = final[3:6].sum() + final[0] * sum(feed[:3]) + solid_metal
@@ -198,7 +219,9 @@ def simulate(row, rtol, kinetics=None, max_evaluations=None, *, model_type=zeroD
         "t_out_s": round(float(solution.t[-1]), 12),
         "d43_pbm_um": round(d43_um, 7),
         "d43_exp_um": row[13],
-        "span_lognormal_pilot": round(float(span), 7),
+        "span_lognormal_pilot": round(float(span), 7),  # legacy m3,m4,m5 diagnostic
+        "span_para_2022": round(span_para, 7),
+        **{f"m{i}": float(v) for i, v in enumerate(final[9:])},
         "span_exp": row[14],
         "metal_balance_relative_error": f"{balance_error:.3g}",
         "ode_evaluations": solution.nfev,

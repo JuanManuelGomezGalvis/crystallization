@@ -27,7 +27,7 @@ NUMERIC_ERRORS = (ValueError, RuntimeError, RuntimeWarning, ArithmeticError, Rea
 PARAMETERS = tuple(KINETIC_YAML_PATHS)
 DATA_COLUMNS = (
     "set_id", "case", "metal_feed_mol_L", "t_out_s", "d43_um",
-    "span_lognormal", *PARAMETERS, "rtol",
+    "span_lognormal", "span_para_2022", *(f"m{i}" for i in range(6)), *PARAMETERS, "rtol",
     "metal_balance_relative_error", "ode_evaluations", "solver_seconds",
 )
 ATTEMPT_COLUMNS = ("set_id", "status", *PARAMETERS, "failed_case", "numerical_notes")
@@ -90,7 +90,9 @@ def evaluate(task):
                     "set_id": set_id, "case": case,
                     "metal_feed_mol_L": result["metal_feed_mol_L"],
                     "t_out_s": result["t_out_s"], "d43_um": result["d43_pbm_um"],
-                    "span_lognormal": result["span_lognormal_pilot"], **theta,
+                    "span_lognormal": result["span_lognormal_pilot"],
+                    "span_para_2022": result["span_para_2022"],
+                    **{f"m{i}": result[f"m{i}"] for i in range(6)}, **theta,
                     "rtol": tolerance,
                     "metal_balance_relative_error": result["metal_balance_relative_error"],
                     "ode_evaluations": result["ode_evaluations"],
@@ -165,7 +167,7 @@ def main():
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--bounds", type=Path, default=DEFAULT_BOUNDS)
-    parser.add_argument("--output", type=Path, default=Path("results/mivm_pilot_dataset"))
+    parser.add_argument("--output", type=Path, default=Path("results/mivm_para_dataset"))
     args = parser.parse_args()
     if args.target < 1 or args.max_attempts < args.target or args.workers < 1 or args.seed < 0:
         parser.error("Use positive target/workers, max-attempts >= target and a nonnegative seed")
