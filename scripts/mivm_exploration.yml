@@ -1,0 +1,10 @@
+# Exploratory stress test in the native PBM coordinates, not physical limits.
+# log10 for k1, k2, kg, CT, Ap. Natural log for B1 and B2.
+# All draws satisfy k1 > k2 and B1 > B2 (Para et al., 2022).
+k1: [22.0, 32.0]
+B1: [6.25, 8.2]
+k2: [8.0, 16.0]
+B2: [1.5, 4.9]
+kg: [-7.3, -5.0]
+CT: [-1.6, 1.3]
+Ap: [1.5, 5.0]

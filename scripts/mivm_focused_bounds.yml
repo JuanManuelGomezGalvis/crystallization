@@ -1,0 +1,10 @@
+# Candidate sampling domain for a subsequent pilot. Data-informed, not physics limits.
+# Uses rounded ranges from the joint screen, including the main_joint candidate.
+# log10 for k1, k2, kg, CT, Ap. Natural log for B1, B2. Growth exponent fixed at 1.
+k1: [22.0, 30.5]
+B1: [6.75, 7.85]
+k2: [11.0, 15.2]
+B2: [1.5, 4.9]
+kg: [-6.2, -5.0]
+CT: [-0.75, 0.55]
+Ap: [2.0, 5.0]

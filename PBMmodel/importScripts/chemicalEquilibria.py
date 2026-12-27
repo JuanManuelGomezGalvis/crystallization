@@ -41,10 +41,8 @@ class ChemicalEquilibria(object):
             else:
                 pConcs += d_pC
 
-        # self.count += i
-        # print('total_iter: ', self.count)
-        # if i == 199:
-        #     raise Exception()
+        else:
+            raise RuntimeError("Newton iteration failed to converge in chemical equilibrium")
 
         concs = 10**(-1.0*pConcs)
 
@@ -52,8 +50,9 @@ class ChemicalEquilibria(object):
         concNH4 = self.k_NH3 * concs[3] / concOH
         concH = self.kw / concOH
 
-        cationMolalConc = totalConc[0:3] + \
-            [totalConc[4], concNH4, concH]
+        # Bromley expects Ni, Mn, Co, Na, NH4, H as six separate entries.
+        # Adding a list to a NumPy slice would sum the entries pairwise.
+        cationMolalConc = [*totalConc[:3], totalConc[4], concNH4, concH]
 
         anionMolalConc = [totalConc[-1], concOH]
 
@@ -136,7 +135,7 @@ class ChemicalEquilibria(object):
 
             J[i, i] = ln10*(conc_i + f_i)
             J[i, 3] = ln10*f_NH3_i
-            J[3, i] = ln10*f_i
+            J[3, i] = ln10*f_NH3_i  # j NH3 molecules per complex
 
             f_NH3 += f_NH3_i
 

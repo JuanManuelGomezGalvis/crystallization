@@ -9,16 +9,18 @@ import importScripts.activity as activity
 import importScripts.chemicalEquilibria as chemicalEquilibria
 
 
-def initializer(caseDir):
+def initializer(caseDir, case_config=None):
 
     # Read input files
     try:
         fileName = 'caseSetup.yml'
         filePath = os.path.join(caseDir, fileName)
 
-        dict_case = dict()
-        with open(filePath, 'r') as f:
-            dict_case = yaml.safe_load(f)
+        if case_config is None:
+            with open(filePath, 'r') as f:
+                dict_case = yaml.safe_load(f)
+        else:
+            dict_case = case_config
 
         fileName = 'constantDict.yml'
         filePath = os.path.join(caseDir + '//constants', fileName)

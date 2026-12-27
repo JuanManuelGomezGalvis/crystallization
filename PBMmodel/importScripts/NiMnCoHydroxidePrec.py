@@ -32,9 +32,8 @@ class zeroDModel(object):
         self.kv = math.pi / 6
         self.c_p = c_p
         self.env_conc = env_conc
-        self.equil_t = np.zeros(20)
-        self.equil_concs = np.zeros((20, 5))
-        self.f_interp = None
+        self.equil_t = np.array([0.0])
+        self.equil_concs = np.zeros((1, 5))
 
         self.growth = None
         self.nucleation = None
@@ -82,21 +81,7 @@ class zeroDModel(object):
         weighted_conc = y[3:9]
         if reactEnv_p > 0 and np.all(weighted_conc > 0):
             concs = weighted_conc / reactEnv_p
-            # equil_concs = self.equil_concs
-            self.f_interp = interp1d(
-                equil_t, self.equil_concs, axis=0, copy=True,
-                bounds_error=False, fill_value='extrapolate',
-                assume_sorted=True)
-
-            equil_concs = self.f_interp(t)
-
-            if np.all(equil_concs > 0.0) and \
-                    np.all(equil_concs[:4] < concs[:4]):
-                guess = -1.0*np.log10(equil_concs)
-            else:
-                guess = -1.0*np.log10(concs[:5])
-
-            # Solve the equilibria to calculate supersaturation
+            guess = self._equilibrium_guess(t, concs)
             superSat, equil_concs = self.equilibria.solve(concs, guess)
             # self.equil_concs = equil_concs
 
@@ -116,12 +101,8 @@ class zeroDModel(object):
                     self.equil_concs[index_l, :] = equil_concs
                     self.equil_t[index_l] = t
             else:
-                self.equil_concs = np.append(
-                    np.delete(self.equil_concs, 0, axis=0),
-                    [equil_concs], axis=0)
-
-                self.equil_t = np.append(
-                    np.delete(self.equil_t, 0, axis=0), [t], axis=0)
+                self.equil_concs = np.append(self.equil_concs, [equil_concs], axis=0)
+                self.equil_t = np.append(self.equil_t, t)
 
             if np.shape(self.equil_t)[0] > 20:
                 self.equil_concs = np.delete(self.equil_concs, 0, axis=0)
@@ -207,9 +188,14 @@ class zeroDModel(object):
         # Add the effect of nucleation and growth to the moment derivatives
         for k, _ in enumerate(moments):
             if k > 0:
-                dmdtk_g = 0
-                for i, (node, weight) in enumerate(zip(nodes, weights)):
-                    dmdtk_g += growthRates[i]*weight*(node**(k-1))
+                if isinstance(growthModel, (gr_module.PowerLaw, gr_module.Constant,
+                                            gr_module.BCF)):
+                    # Size-independent G. Reduced quadrature may not reproduce
+                    # m[k-1], but this moment is already an ODE unknown.
+                    dmdtk_g = growthRates[0] * moments[k-1]
+                else:
+                    dmdtk_g = sum(g * w * x**(k-1) for g, w, x in
+                                   zip(growthRates, weights, nodes))
 
                 dmdts[k] = k*dmdtk_g + nucRate*(critSize**k)
 
@@ -235,10 +221,7 @@ class zeroDModel(object):
         precRate = self.kv*dmdts[3]*rhoCrystal / aMassCrystal
 
         k_turb = self.turbKineticEnergy.k(t)
-        if k_turb > 0.0:
-            gamma = 0.25*self.c_p*epsilon / k_turb
-        else:
-            gamma = 0.0
+        gamma = self.mixing_rate(k_turb, epsilon)
 
         # Calculate the time derivative of the probabilities
         r_p = np.zeros(3)
@@ -266,18 +249,30 @@ class zeroDModel(object):
 
         return dtdy
 
+    def mixing_rate(self, k_turb, epsilon):
+        # Course default, equivalent to Cf = 0.5 in Para et al. (2022), Eq. 3.
+        return 0.25*self.c_p*epsilon / k_turb if k_turb > 0.0 else 0.0
+
+    def _equilibrium_guess(self, t, concs):
+        if self.equil_t.size == 1:
+            estimate = self.equil_concs[0]
+        else:
+            estimate = interp1d(
+                self.equil_t, self.equil_concs, axis=0,
+                bounds_error=False, fill_value='extrapolate',
+                assume_sorted=True,
+            )(t)
+
+        if np.all(estimate > 0.0) and np.all(estimate[:4] < concs[:4]):
+            return -np.log10(estimate)
+        return -np.log10(concs[:5])
+
     def precEnd(self, t, y):
         # print('time_precEnd: ', t)
         reactEnv_p = 1 - np.sum(y[:3])
         if reactEnv_p > 0.5:
             concs = y[3:9] / reactEnv_p
-            # equil_concs = self.equil_concs
-            equil_concs = self.f_interp(t)
-            if (np.all(equil_concs > 0.0)) and \
-                    np.all(equil_concs[:4] < concs[:4]):
-                guess = -1.0*np.log10(equil_concs)
-            else:
-                guess = -1.0*np.log10(concs[:5])
+            guess = self._equilibrium_guess(t, concs)
 
             superSat, _ = self.equilibria.solve(concs, guess, tol=1e-8)
 
@@ -292,13 +287,7 @@ class zeroDModel(object):
         reactEnv_p = 1 - np.sum(y[:3])
         if reactEnv_p > 0.5:
             concs = y[3:9] / reactEnv_p
-            # equil_concs = self.equil_concs
-            equil_concs = self.f_interp(t)
-            if (np.all(equil_concs > 0.0)) and \
-                    np.all(equil_concs[:4] < concs[:4]):
-                guess = -1.0*np.log10(equil_concs)
-            else:
-                guess = -1.0*np.log10(concs[:5])
+            guess = self._equilibrium_guess(t, concs)
 
             _, equil_concs = self.equilibria.solve(concs, guess, tol=1e-8)
 

@@ -49,7 +49,7 @@ def adaptiveWheeler(m, n, time):
     # Loop over the next rows of the sigma matrix
     for j in range(2, n):
 
-        if (zetatmp <= 0):
+        if zetatmp <= 0 or zeta[2*j-2] <= 0:
             break
 
         nCol = nMoms - 2*j
@@ -64,6 +64,10 @@ def adaptiveWheeler(m, n, time):
             sigma[i + fb] = sigma[i + 2 + fb_1] - atmp * sigma[i + 1 + fb_1] \
                 - btmp * sigma[i + 2 + fb_2]
 
+        # A rank-deficient moment sequence needs fewer nodes. Stop before
+        # dividing by a zero pivot and let nodeReduction select the rank.
+        if sigma[fb] <= 0:
+            break
         atmp = sigma[fb + 1]/sigma[fb] - sigma[fb_1 + 1]/sigma[fb_1]
         btmp = sigma[fb] / sigma[fb_1]
 

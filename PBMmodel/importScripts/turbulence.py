@@ -36,9 +36,12 @@ class FixedMean(TurbDissRate):
 class SpatialProfile1(TurbDissRate):
 
     def __init__(self, dict):
-        ods_path = os.path.join(os.path.dirname(__file__), '../../data/MIVM_turb_data.ods')
-        df = pd.read_excel(ods_path, sheet_name='Epsilon', engine='odf', skiprows=4, usecols="D:E").dropna()
-        self.timeVsEpsilon = np.array([df.iloc[:, 0].to_numpy(), df.iloc[:, 1].to_numpy()], dtype=float)
+        if "profile" in dict:
+            self.timeVsEpsilon = np.asarray(dict["profile"], dtype=float)
+        else:
+            ods_path = os.path.join(os.path.dirname(__file__), '../../data/MIVM_turb_data.ods')
+            df = pd.read_excel(ods_path, sheet_name='Epsilon', engine='odf', skiprows=4, usecols="D:E").dropna()
+            self.timeVsEpsilon = np.array([df.iloc[:, 0].to_numpy(), df.iloc[:, 1].to_numpy()], dtype=float)
 
         super(SpatialProfile1, self).__init__()
 
@@ -102,9 +105,12 @@ class FixedMeanK(TurbKineticEnergy):
 class SpatialProfileK1(TurbKineticEnergy):
 
     def __init__(self, dict):
-        ods_path = os.path.join(os.path.dirname(__file__), '../../data/MIVM_turb_data.ods')
-        df = pd.read_excel(ods_path, sheet_name='TKE_k', engine='odf', skiprows=3, usecols="D:E").dropna()
-        self.timeVsK = np.array([df.iloc[:, 0].to_numpy(), df.iloc[:, 1].to_numpy()], dtype=float)
+        if "profile" in dict:
+            self.timeVsK = np.asarray(dict["profile"], dtype=float)
+        else:
+            ods_path = os.path.join(os.path.dirname(__file__), '../../data/MIVM_turb_data.ods')
+            df = pd.read_excel(ods_path, sheet_name='TKE_k', engine='odf', skiprows=3, usecols="D:E").dropna()
+            self.timeVsK = np.array([df.iloc[:, 0].to_numpy(), df.iloc[:, 1].to_numpy()], dtype=float)
 
         super(SpatialProfileK1, self).__init__()
 

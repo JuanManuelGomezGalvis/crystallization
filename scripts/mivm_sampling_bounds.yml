@@ -1,0 +1,12 @@
+# Exploratory ranges in the PBM's configured parameter scales.
+# k1, k2, kg, CT, Ap: log10 of the physical coefficient.
+# B1, B2: natural log of the physical coefficient.
+# Based on the supplied nominal point and local perturbations.
+# Expand or refine only after checking coverage against the six experiments.
+k1: [26.2, 30.2]
+B1: [6.9, 7.8]
+k2: [10.3, 12.3]
+B2: [2.4, 3.8]
+kg: [-6.95, -5.45]
+CT: [-1.4, 0.9]
+Ap: [2.2, 4.0]
