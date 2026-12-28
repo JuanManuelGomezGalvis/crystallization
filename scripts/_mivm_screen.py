@@ -47,8 +47,16 @@ Y0 = np.r_[.25, .25, .5, np.zeros(12)]
 SCALE = 1e10 * (1e-6)**np.arange(6)
 
 
-def screen(x, concentration, path):
+def screen(x, concentration, path, *, rate_factor=1., moments=False):
+    """Optionally return the six bulk moments for the V8 mixing sensitivity study."""
     rhs, e, k, kn = setup(path)
+    if rate_factor != 1.:
+        if not math.isfinite(rate_factor) or rate_factor <= 0:
+            raise ValueError("Invalid micromixing rate factor")
+        # In this specific C++ RHS, k occurs only in gamma = 0.5 * epsilon/k.
+        # Keep the cached profiles immutable and epsilon unchanged for collisions.
+        k = k.copy()
+        k[1] /= rate_factor
     k1, b1, k2, b2, g, ct, ap = x
     a = np.array([10**(k1-10.), math.exp(b1), 10**(k2-10.), math.exp(b2), 10**(g+6),
                   2.2943e-5*10**ct, 1000*10**(-.5*ap), concentration], dtype=np.float64)
@@ -74,6 +82,8 @@ def screen(x, concentration, path):
             balance = (sum(state[3:6])+state[0]*concentration+solid)/(.25*concentration)
             if not abs(balance-1) < 1e-5:
                 raise ValueError("Metal balance")
+            if moments:
+                return m
             return outlet_metrics(m)[0], span_para_from_moments(m)
     except (Warning, *NUMERIC_ERRORS):
-        return np.nan, np.nan
+        return np.full(6, np.nan) if moments else (np.nan, np.nan)
