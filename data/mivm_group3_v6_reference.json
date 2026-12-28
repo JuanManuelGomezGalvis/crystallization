@@ -1,0 +1,32 @@
+{
+  "dataset_sha256": "a18baff3996d56b08d6ac619cd8cedb5d033f9eadf9b45a3f7ecbbc1f87c9915",
+  "bounds_sha256": "006bb4decbe5684810b4564c1b1e54710b98036bafaf8ecba2f5945625725b59",
+  "groups": 2000,
+  "rows": 12000,
+  "split": {
+    "train": 1400,
+    "validation": 300,
+    "test": 300
+  },
+  "selected_hyperparameters": {
+    "units_1": 256,
+    "units_2": 96,
+    "units_3": 192,
+    "units_4": 224,
+    "units_5": 144,
+    "units_6": 192,
+    "learning_rate": 0.0005
+  },
+  "selected_validation_mae": 0.19499145448207855,
+  "refit_epochs": 69,
+  "test_mean_range_mae_pct": {
+    "selected": 20.319597594717973,
+    "baseline": 20.33712700020137,
+    "best_tuned": 20.319597594717973,
+    "median": 25.071683790328244
+  },
+  "d43_mape_pct": 43.774658044656434,
+  "span_mape_pct": 23.04755522592158,
+  "splits_sha256": "8735d3171eedf4320af00ff72374720d9efb411c36b2988be9cd215e39e4159c",
+  "test_kinetics_sha256": "dda568387c571d4e68609a60a81a3801f74ec6d4d0d6b20e11bea65b100569c7"
+}
